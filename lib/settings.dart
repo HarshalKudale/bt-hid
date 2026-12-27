@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'text/typing.dart';
+
 /// User preferences, saved on the phone.
 class AppSettings extends ChangeNotifier {
   AppSettings._();
@@ -16,6 +18,9 @@ class AppSettings extends ChangeNotifier {
   double stickDeadZone = 0.08;
   double gyroSpeed = 1.0;
 
+  /// Pace for snippets.
+  TypingSpeed typingSpeed = TypingSpeed.normal;
+
   Future<void> load() async {
     final p = _prefs = await SharedPreferences.getInstance();
     pointerSpeed = p.getDouble('pointerSpeed') ?? pointerSpeed;
@@ -25,6 +30,7 @@ class AppSettings extends ChangeNotifier {
     haptics = p.getBool('haptics') ?? haptics;
     stickDeadZone = p.getDouble('stickDeadZone') ?? stickDeadZone;
     gyroSpeed = p.getDouble('gyroSpeed') ?? gyroSpeed;
+    typingSpeed = TypingSpeed.byName(p.getString('typingSpeed'));
     notifyListeners();
   }
 
@@ -39,6 +45,7 @@ class AppSettings extends ChangeNotifier {
       p.setBool('haptics', haptics);
       p.setDouble('stickDeadZone', stickDeadZone);
       p.setDouble('gyroSpeed', gyroSpeed);
+      p.setString('typingSpeed', typingSpeed.name);
     }
     notifyListeners();
   }

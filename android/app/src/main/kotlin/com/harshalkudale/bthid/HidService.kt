@@ -44,6 +44,7 @@ class HidService : Service() {
     override fun onCreate() {
         super.onCreate()
         HidController.init(this)
+        KeepAwake.init(this)
         createChannel()
     }
 
@@ -106,7 +107,13 @@ class HidService : Service() {
         val b = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_hid)
             .setContentTitle(if (name != null) "Controlling $name" else "Ready to connect")
-            .setContentText(if (name != null) "Keyboard, mouse, gamepad and remote" else "Open the app to pick a device")
+            .setContentText(
+                when {
+                    name != null && KeepAwake.enabled -> "Keeping it awake · keyboard, mouse, gamepad and remote"
+                    name != null -> "Keyboard, mouse, gamepad and remote"
+                    else -> "Open the app to pick a device"
+                },
+            )
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(open)

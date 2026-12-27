@@ -89,6 +89,13 @@ class HidState {
   String? get phoneName => raw['phoneName'] as String?;
   bool get gyroAvailable => raw['gyroAvailable'] == true;
 
+  /// Keep awake: small input now and then so the connected device doesn't sleep.
+  bool get keepAwake => raw['keepAwake'] == true;
+  int get keepAwakeInterval => (raw['keepAwakeInterval'] as int?) ?? 60;
+
+  /// "mouse" (one pixel and back) or "key" (a lone Shift tap).
+  String get keepAwakeMethod => (raw['keepAwakeMethod'] as String?) ?? 'mouse';
+
   Host? hostByAddress(String? address) {
     if (address == null) return null;
     for (final h in hosts) {
@@ -190,6 +197,25 @@ class Hid extends ChangeNotifier {
   Future<bool> gyro(bool on, {double sensitivity = 1.0}) async =>
       (await _call<bool>('gyro', {'on': on, 'sensitivity': sensitivity})) ??
       false;
+
+  // ---- longer text: snippets
+
+  /// Types [text] one character every [intervalMs] milliseconds. Returns how many
+  /// characters were skipped and how long the typing will take.
+  Future<({int skipped, Duration duration})> typeTimed(String text, int intervalMs) async {
+    final r = await _call<Map<Object?, Object?>>('typeTimed', {'text': text, 'interval': intervalMs});
+    return (
+      skipped: (r?['skipped'] as int?) ?? 0,
+      duration: Duration(milliseconds: (r?['ms'] as int?) ?? 0),
+    );
+  }
+
+  /// Stops text that [typeTimed] is still typing.
+  Future<void> stopTyping() => _call('stopTyping');
+
+  // ---- keep awake
+  Future<void> setKeepAwake({required bool on, required int seconds, required String method}) =>
+      _call('keepAwake', {'on': on, 'seconds': seconds, 'method': method});
 
   Future<void> setAutoReconnect(bool on) =>
       _call('setAutoReconnect', {'on': on});

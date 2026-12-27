@@ -6,6 +6,7 @@ import 'hosts_page.dart';
 import 'keyboard_page.dart';
 import 'remote_page.dart';
 import 'settings_page.dart';
+import 'snippets_page.dart';
 import 'touchpad_page.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -39,6 +40,13 @@ class _HomeScreenState extends State<HomeScreen> {
             titleSpacing: 12,
             title: HostChip(state: s, onTap: () => showHostSwitcher(context)),
             actions: [
+              IconButton(
+                tooltip: 'Snippets',
+                icon: const Icon(Icons.bookmarks_outlined),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const SnippetsPage()),
+                ),
+              ),
               IconButton(
                 tooltip: 'Settings',
                 icon: const Icon(Icons.tune),

@@ -23,6 +23,12 @@ class MainActivity : FlutterActivity() {
         private const val REQ_PERMS = 41
         private const val REQ_DISCOVERABLE = 42
         private const val REQ_ENABLE = 43
+
+        /** Input commands; any of them counts as activity for keep awake. */
+        private val inputMethods = setOf(
+            "key", "tap", "type", "typeTimed", "mouseMove", "mouseButtons", "scroll",
+            "consumer", "consumerTap", "system", "gamepad",
+        )
     }
 
     private var permResult: MethodChannel.Result? = null
@@ -53,6 +59,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         HidController.init(this)
+        KeepAwake.init(this)
 
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, "bthid/state").setStreamHandler(
             object : EventChannel.StreamHandler {
@@ -74,12 +81,13 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun stateWithPermissions(): Map<String, Any?> =
-        HidController.state() + mapOf("missingPermissions" to missingPermissions())
+        HidController.state() + KeepAwake.state() + mapOf("missingPermissions" to missingPermissions())
 
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
         fun int(name: String) = (call.argument<Number>(name) ?: 0).toInt()
         fun dbl(name: String) = (call.argument<Number>(name) ?: 0).toDouble()
         fun str(name: String) = call.argument<String>(name) ?: ""
+        if (call.method in inputMethods) KeepAwake.noteInput()
         when (call.method) {
             // ---- setup
             "state" -> result.success(stateWithPermissions())
@@ -158,6 +166,17 @@ class MainActivity : FlutterActivity() {
             }
             "setAutoReconnect" -> { HidController.setAutoReconnect(call.argument<Boolean>("on") == true); result.success(null) }
             "clearError" -> { HidController.clearError(); result.success(null) }
+
+            // ---- longer text (snippets)
+            "typeTimed" -> result.success(TextTyper.type(str("text"), int("interval")))
+            "stopTyping" -> { TextTyper.stop(); result.success(null) }
+
+            // ---- keep awake
+            "keepAwake" -> {
+                KeepAwake.configure(call.argument<Boolean>("on") == true, int("seconds"), str("method"))
+                stateSink?.success(stateWithPermissions())
+                result.success(null)
+            }
             else -> result.notImplemented()
         }
     }
