@@ -89,6 +89,10 @@ class HidState {
   String? get phoneName => raw['phoneName'] as String?;
   bool get gyroAvailable => raw['gyroAvailable'] == true;
 
+  /// A host the phone also linked to for audio, which Android wouldn't let the app undo.
+  String? get audioLinkHost => raw['audioLinkHost'] as String?;
+  String? get audioLinkName => raw['audioLinkName'] as String?;
+
   Host? hostByAddress(String? address) {
     if (address == null) return null;
     for (final h in hosts) {

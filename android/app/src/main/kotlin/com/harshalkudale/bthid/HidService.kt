@@ -44,6 +44,7 @@ class HidService : Service() {
     override fun onCreate() {
         super.onCreate()
         HidController.init(this)
+        AudioLinkGuard.init(this)
         createChannel()
     }
 

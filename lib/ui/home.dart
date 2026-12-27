@@ -7,6 +7,7 @@ import 'keyboard_page.dart';
 import 'remote_page.dart';
 import 'settings_page.dart';
 import 'touchpad_page.dart';
+import 'widgets/audio_link_tip.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -48,19 +49,24 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
-          body: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 180),
-            child: KeyedSubtree(
-              key: ValueKey(_index),
-              child: switch (_index) {
-                0 => HostsPage(onConnected: () => setState(() => _index = 1)),
-                1 => const TouchpadPage(),
-                2 => const KeyboardPage(),
-                3 => const GamepadLauncher(),
-                _ => const RemotePage(),
-              },
+          body: Column(children: [
+            AudioLinkTip(state: s),
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 180),
+                child: KeyedSubtree(
+                  key: ValueKey(_index),
+                  child: switch (_index) {
+                    0 => HostsPage(onConnected: () => setState(() => _index = 1)),
+                    1 => const TouchpadPage(),
+                    2 => const KeyboardPage(),
+                    3 => const GamepadLauncher(),
+                    _ => const RemotePage(),
+                  },
+                ),
+              ),
             ),
-          ),
+          ]),
           bottomNavigationBar: NavigationBar(
             selectedIndex: _index,
             onDestinationSelected: (i) => setState(() => _index = i),

@@ -74,7 +74,7 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun stateWithPermissions(): Map<String, Any?> =
-        HidController.state() + mapOf("missingPermissions" to missingPermissions())
+        HidController.state() + AudioLinkGuard.state() + mapOf("missingPermissions" to missingPermissions())
 
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
         fun int(name: String) = (call.argument<Number>(name) ?: 0).toInt()
