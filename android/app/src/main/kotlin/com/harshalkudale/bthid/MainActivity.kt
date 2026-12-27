@@ -23,9 +23,17 @@ class MainActivity : FlutterActivity() {
         private const val REQ_PERMS = 41
         private const val REQ_DISCOVERABLE = 42
         private const val REQ_ENABLE = 43
+        private const val REQ_MIC = 44
+
+        /** Input commands; any of them counts as activity for keep awake. */
+        private val inputMethods = setOf(
+            "key", "tap", "type", "typeTimed", "mouseMove", "mouseButtons", "scroll",
+            "consumer", "consumerTap", "system", "gamepad",
+        )
     }
 
     private var permResult: MethodChannel.Result? = null
+    private var micResult: MethodChannel.Result? = null
     private var stateSink: EventChannel.EventSink? = null
     private val listener: () -> Unit = { stateSink?.success(stateWithPermissions()) }
 
@@ -53,6 +61,19 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         HidController.init(this)
+        KeepAwake.init(this)
+
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, "bthid/voice").setStreamHandler(
+            object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+                    VoiceInput.sink = events
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    VoiceInput.sink = null
+                }
+            },
+        )
 
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, "bthid/state").setStreamHandler(
             object : EventChannel.StreamHandler {
@@ -74,12 +95,13 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun stateWithPermissions(): Map<String, Any?> =
-        HidController.state() + mapOf("missingPermissions" to missingPermissions())
+        HidController.state() + KeepAwake.state() + mapOf("missingPermissions" to missingPermissions())
 
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
         fun int(name: String) = (call.argument<Number>(name) ?: 0).toInt()
         fun dbl(name: String) = (call.argument<Number>(name) ?: 0).toDouble()
         fun str(name: String) = call.argument<String>(name) ?: ""
+        if (call.method in inputMethods) KeepAwake.noteInput()
         when (call.method) {
             // ---- setup
             "state" -> result.success(stateWithPermissions())
@@ -158,6 +180,32 @@ class MainActivity : FlutterActivity() {
             }
             "setAutoReconnect" -> { HidController.setAutoReconnect(call.argument<Boolean>("on") == true); result.success(null) }
             "clearError" -> { HidController.clearError(); result.success(null) }
+
+            // ---- longer text (snippets, voice typing)
+            "typeTimed" -> result.success(TextTyper.type(str("text"), int("interval")))
+            "stopTyping" -> { TextTyper.stop(); result.success(null) }
+
+            // ---- keep awake
+            "keepAwake" -> {
+                KeepAwake.configure(call.argument<Boolean>("on") == true, int("seconds"), str("method"))
+                stateSink?.success(stateWithPermissions())
+                result.success(null)
+            }
+
+            // ---- voice typing
+            "voiceAvailable" -> result.success(VoiceInput.available(this))
+            "hasMic" -> result.success(checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+            "requestMic" -> {
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    result.success(true)
+                } else {
+                    micResult = result
+                    requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
+                }
+            }
+            "voiceStart" -> result.success(VoiceInput.start(this, str("language")))
+            "voiceStop" -> { VoiceInput.stop(); result.success(null) }
+            "voiceCancel" -> { VoiceInput.cancel(); result.success(null) }
             else -> result.notImplemented()
         }
     }
@@ -168,6 +216,10 @@ class MainActivity : FlutterActivity() {
             permResult?.success(missingPermissions().isEmpty())
             permResult = null
             stateSink?.success(stateWithPermissions())
+        }
+        if (requestCode == REQ_MIC) {
+            micResult?.success(checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+            micResult = null
         }
     }
 
@@ -186,10 +238,14 @@ class MainActivity : FlutterActivity() {
         // Losing focus mid-press (notification shade, a call) must not leave keys held.
         GyroMouse.stop()
         HidController.releaseAll()
+        // The microphone is only used while the app is on screen.
+        VoiceInput.cancel()
     }
 
     override fun onDestroy() {
         HidController.listeners.remove(listener)
+        VoiceInput.cancel()
+        VoiceInput.sink = null
         super.onDestroy()
     }
 }

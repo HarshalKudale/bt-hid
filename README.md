@@ -17,7 +17,14 @@ Research and plan: [docs/research-and-plan.md](docs/research-and-plan.md).
 | Keyboard: type-through text field, modifiers, F1-F12, arrows, navigation keys, PC and Mac shortcuts, Caps Lock light | Built |
 | Gamepad: full-screen landscape, two sticks with dead zone, D-pad, A B X Y, bumpers, triggers, Start/Select/Home, stick clicks | Built |
 | Remote: TV D-pad, OK, back, home, media, volume (hold to repeat), brightness, presenter keys, sleep, wake, power off | Built |
+| Voice typing: speak on the phone, check the text or type each phrase as you pause; phone language or an English voice | Built |
+| Snippets: saved text and URLs typed in one tap, optional Enter after, "send once" box with paste, typing speed for slow hosts, Stop while typing | Built |
+| Keep awake: mouse nudge or Shift tap when idle for 30 s to 4 min, runs in the background | Built |
 | Several hosts connected at once (BLE HID over GATT) | Phase 2 |
+
+Voice typing, snippets and keep awake only use the keyboard and mouse reports
+that already exist. The report descriptor is pinned by a unit test
+(`UnchangedProfileTest`), so a change to it fails CI.
 
 Nothing has been tried on a real phone yet. See "Testing" below.
 
@@ -67,7 +74,12 @@ Flutter 3.50 stable, JDK 17+, Android SDK. Bluetooth code lives in
 | `android/.../HidController.kt` | Registration, connect/switch, report sending, pointer coalescing |
 | `android/.../HidService.kt` | Foreground service and notification |
 | `android/.../GyroMouse.kt` | Gyroscope air mouse |
+| `android/.../TextTyper.kt` | Paced, stoppable typing for snippets and voice |
+| `android/.../VoiceInput.kt` | Android speech recognizer |
+| `android/.../KeepAwake.kt` | Idle nudges so the host doesn't sleep |
 | `android/.../MainActivity.kt` | Platform channels to Flutter |
 | `lib/hid/` | Dart side of the channel and HID usage codes |
 | `lib/ui/` | Screens |
 | `lib/logic/` | Pointer curve and gamepad state (unit tested) |
+| `lib/text/` | Snippet store and typing helpers (unit tested) |
+| `lib/voice/` | Dart side of voice typing |

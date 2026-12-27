@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'text/typing.dart';
+
 /// User preferences, saved on the phone.
 class AppSettings extends ChangeNotifier {
   AppSettings._();
@@ -16,6 +18,15 @@ class AppSettings extends ChangeNotifier {
   double stickDeadZone = 0.08;
   double gyroSpeed = 1.0;
 
+  /// Pace for snippets and voice typing.
+  TypingSpeed typingSpeed = TypingSpeed.normal;
+
+  /// BCP 47 tag for voice typing, or empty for the phone's language.
+  String voiceLanguage = '';
+
+  /// Type each phrase as soon as it is heard instead of showing it for review.
+  bool voiceTypeRightAway = false;
+
   Future<void> load() async {
     final p = _prefs = await SharedPreferences.getInstance();
     pointerSpeed = p.getDouble('pointerSpeed') ?? pointerSpeed;
@@ -25,6 +36,9 @@ class AppSettings extends ChangeNotifier {
     haptics = p.getBool('haptics') ?? haptics;
     stickDeadZone = p.getDouble('stickDeadZone') ?? stickDeadZone;
     gyroSpeed = p.getDouble('gyroSpeed') ?? gyroSpeed;
+    typingSpeed = TypingSpeed.byName(p.getString('typingSpeed'));
+    voiceLanguage = p.getString('voiceLanguage') ?? voiceLanguage;
+    voiceTypeRightAway = p.getBool('voiceTypeRightAway') ?? voiceTypeRightAway;
     notifyListeners();
   }
 
@@ -39,6 +53,9 @@ class AppSettings extends ChangeNotifier {
       p.setBool('haptics', haptics);
       p.setDouble('stickDeadZone', stickDeadZone);
       p.setDouble('gyroSpeed', gyroSpeed);
+      p.setString('typingSpeed', typingSpeed.name);
+      p.setString('voiceLanguage', voiceLanguage);
+      p.setBool('voiceTypeRightAway', voiceTypeRightAway);
     }
     notifyListeners();
   }

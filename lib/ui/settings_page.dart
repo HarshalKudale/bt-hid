@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../hid/hid.dart';
 import '../settings.dart';
+import '../text/typing.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -68,6 +69,77 @@ class SettingsPage extends StatelessWidget {
                 onChanged: (v) => s.update((x) => x.stickDeadZone = v),
               ),
             ),
+            const _Header('Snippets and voice typing'),
+            ListTile(
+              title: const Text('Typing speed'),
+              subtitle: const Text('Slow it down if a TV or remote desktop drops letters'),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: SegmentedButton<TypingSpeed>(
+                segments: [
+                  for (final sp in TypingSpeed.values) ButtonSegment(value: sp, label: Text(sp.label)),
+                ],
+                selected: {s.typingSpeed},
+                onSelectionChanged: (v) => s.update((x) => x.typingSpeed = v.first),
+              ),
+            ),
+            const _Header('Keep awake'),
+            SwitchListTile(
+              title: const Text('Keep the device awake'),
+              subtitle: Text(
+                hid.state.keepAwake
+                    ? 'Sends a tiny nudge when nothing has been sent for ${_interval(hid.state.keepAwakeInterval)}. '
+                        'Works with the app in the background. Uses a little more battery.'
+                    : 'Stops the connected device from sleeping or locking while you aren\'t using it',
+              ),
+              value: hid.state.keepAwake,
+              onChanged: (v) => hid.setKeepAwake(
+                on: v,
+                seconds: hid.state.keepAwakeInterval,
+                method: hid.state.keepAwakeMethod,
+              ),
+            ),
+            if (hid.state.keepAwake) ...[
+              ListTile(
+                title: const Text('Nudge after'),
+                trailing: DropdownButton<int>(
+                  value: hid.state.keepAwakeInterval,
+                  underline: const SizedBox.shrink(),
+                  items: [
+                    for (final sec in const [30, 60, 120, 240])
+                      DropdownMenuItem(value: sec, child: Text(_interval(sec))),
+                  ],
+                  onChanged: (v) => hid.setKeepAwake(
+                    on: true,
+                    seconds: v ?? 60,
+                    method: hid.state.keepAwakeMethod,
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                child: SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(value: 'mouse', label: Text('Mouse nudge'), icon: Icon(Icons.mouse_outlined)),
+                    ButtonSegment(value: 'key', label: Text('Shift key'), icon: Icon(Icons.keyboard_outlined)),
+                  ],
+                  selected: {hid.state.keepAwakeMethod},
+                  onSelectionChanged: (v) => hid.setKeepAwake(
+                    on: true,
+                    seconds: hid.state.keepAwakeInterval,
+                    method: v.first,
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: Text(
+                  'The mouse nudge moves the pointer one step and back. Use Shift key on a TV, where a mouse move shows a pointer.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+            ],
             const _Header('Connection'),
             SwitchListTile(
               title: const Text('Reconnect on start'),
@@ -120,6 +192,9 @@ class SettingsPage extends StatelessWidget {
     );
   }
 }
+
+String _interval(int seconds) =>
+    seconds < 60 ? '$seconds seconds' : (seconds == 60 ? '1 minute' : '${seconds ~/ 60} minutes');
 
 class _Header extends StatelessWidget {
   const _Header(this.text);
