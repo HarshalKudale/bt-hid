@@ -151,6 +151,13 @@ class MainActivity : FlutterActivity() {
                 result.success(null)
             }
             "releaseAll" -> { HidController.releaseAll(); result.success(null) }
+            "gyro" -> {
+                if (call.argument<Boolean>("on") == true) GyroMouse.start(this, dbl("sensitivity").takeIf { it > 0 } ?: 1.0)
+                else GyroMouse.stop()
+                result.success(GyroMouse.active)
+            }
+            "setAutoReconnect" -> { HidController.setAutoReconnect(call.argument<Boolean>("on") == true); result.success(null) }
+            "clearError" -> { HidController.clearError(); result.success(null) }
             else -> result.notImplemented()
         }
     }
@@ -177,6 +184,7 @@ class MainActivity : FlutterActivity() {
     override fun onPause() {
         super.onPause()
         // Losing focus mid-press (notification shade, a call) must not leave keys held.
+        GyroMouse.stop()
         HidController.releaseAll()
     }
 

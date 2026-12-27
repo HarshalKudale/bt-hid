@@ -38,12 +38,15 @@ object HidController {
     private const val PREFS = "bthid"
     private const val KEY_USED = "used_hosts"
     private const val KEY_LAST = "last_host"
+    private const val KEY_AUTO = "auto_reconnect"
+    private const val PREFS_SEEN = "bthid_last_connected"
+    private const val MAX_CONNECT_ATTEMPTS = 4
 
     private lateinit var appContext: Context
     private var initialized = false
 
     private val thread = HandlerThread("bthid").apply { start() }
-    private val handler = Handler(thread.looper)
+    internal val handler = Handler(thread.looper)
     private val executor = Executor { handler.post(it) }
     private val main = Handler(Looper.getMainLooper())
 
@@ -66,6 +69,15 @@ object HidController {
     private val found = LinkedHashMap<String, BluetoothDevice>()
     private var registerAttempts = 0
     private var connectedSince = 0L
+
+    // Connection attempts the user asked for. Hosts (BlueZ especially) often refuse the
+    // first try right after pairing while they are still reading the phone's services,
+    // so a refused attempt is retried a few times before we call it failed.
+    @Volatile private var target: BluetoothDevice? = null
+    private var attempt = 0
+    @Volatile private var failedHost: String? = null
+    @Volatile private var lastPaired: String? = null
+    private var autoReconnectDone = false
 
     /** Called (on any thread) whenever something the UI shows has changed. */
     val listeners = CopyOnWriteArraySet<() -> Unit>()
@@ -137,6 +149,8 @@ object HidController {
     /** Disconnect and remove the SDP record. Only for an explicit stop. */
     fun stop() = handler.post {
         wantRegistered = false
+        autoReconnectDone = false
+        target = null
         pending = null
         releaseAllInternal()
         connected?.let { d -> runCatching { hid?.disconnect(d) } }
@@ -220,10 +234,20 @@ object HidController {
             if (isRegistered) {
                 registerAttempts = 0
                 lastError = null
-                val target = pending
-                if (target != null) {
+                val next = pending
+                if (next != null) {
                     pending = null
-                    connectInternal(target)
+                    connectInternal(next)
+                } else if (!autoReconnectDone && connected == null) {
+                    autoReconnectDone = true
+                    val last = lastHost()
+                    if (last != null && prefs().getBoolean(KEY_AUTO, true)) {
+                        val d = runCatching { adapter?.getRemoteDevice(last) }.getOrNull()
+                        if (d != null && runCatching { d.bondState }.getOrNull() == BluetoothDevice.BOND_BONDED) {
+                            Log.i(TAG, "auto-reconnect to $last")
+                            beginConnect(d)
+                        }
+                    }
                 }
             } else {
                 connected = null
@@ -239,6 +263,9 @@ object HidController {
                 BluetoothProfile.STATE_CONNECTED -> {
                     connected = device
                     connecting = null
+                    target = null
+                    attempt = 0
+                    failedHost = null
                     connectedSince = SystemClock.elapsedRealtime()
                     lastError = null
                     rememberHost(device)
@@ -252,15 +279,13 @@ object HidController {
                     }
                     if (connecting?.address == device.address) {
                         connecting = null
-                        if (pending == null) {
-                            lastError = "Could not reach ${nameOf(device)}. Make sure its Bluetooth is on and it is nearby."
-                        }
+                        if (pending == null) onAttemptFailed(device)
                     }
                     // Host switching: we dropped the old host, now connect the new one.
-                    val target = pending
-                    if (target != null && target.address != device.address) {
+                    val next = pending
+                    if (next != null && next.address != device.address) {
                         pending = null
-                        connectInternal(target)
+                        connectInternal(next)
                     }
                 }
             }
@@ -309,7 +334,16 @@ object HidController {
     fun connect(address: String) = handler.post {
         val a = adapter ?: return@post
         val device = try { a.getRemoteDevice(address) } catch (e: IllegalArgumentException) { return@post }
+        beginConnect(device)
+    }
+
+    /** Start a user-requested connection (with retries). Runs on [handler]. */
+    private fun beginConnect(device: BluetoothDevice) {
         lastError = null
+        failedHost = null
+        target = device
+        attempt = 0
+        val address = device.address
         val current = connected
         when {
             current?.address == address -> {}
@@ -332,18 +366,42 @@ object HidController {
         val p = hid ?: return
         if (discovering) runCatching { adapter?.cancelDiscovery() }
         connecting = device
+        attempt++
         val ok = p.connect(device)
-        Log.i(TAG, "connect ${device.address} -> $ok")
+        Log.i(TAG, "connect ${device.address} attempt $attempt -> $ok")
         if (!ok) {
             connecting = null
-            lastError = "Android refused to connect to ${nameOf(device)}."
+            onAttemptFailed(device)
         }
         notifyChanged()
     }
 
+    private fun onAttemptFailed(device: BluetoothDevice) {
+        val t = target
+        if (t != null && t.address == device.address && attempt < MAX_CONNECT_ATTEMPTS && registered) {
+            // Back off: 1.5 s, 3 s, 5 s.
+            val delay = longArrayOf(1500, 3000, 5000).getOrElse(attempt - 1) { 5000 }
+            connecting = device
+            handler.postDelayed({
+                if (target?.address == device.address && connected == null) {
+                    connecting = null
+                    connectInternal(device)
+                }
+            }, delay)
+            return
+        }
+        target = null
+        attempt = 0
+        failedHost = device.address
+        lastError = "${nameOf(device)} didn't accept the connection."
+    }
+
     fun disconnect() = handler.post {
         pending = null
+        target = null
+        attempt = 0
         val d = connected ?: connecting ?: return@post
+        if (connected == null) connecting = null // also cancels a retry that is waiting
         releaseAllInternal()
         hid?.disconnect(d)
         notifyChanged()
@@ -391,8 +449,10 @@ object HidController {
                     val bond = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, -1)
                     if (bond == BluetoothDevice.BOND_BONDED && pairingMode) {
                         // Hosts treat the phone as a phone, so the phone opens the HID link.
+                        // Wait for the host to finish reading our services first.
                         pairingMode = false
-                        handler.postDelayed({ connect(d.address) }, 1500)
+                        lastPaired = d.address
+                        handler.postDelayed({ connect(d.address) }, 2500)
                     }
                 }
                 BluetoothDevice.ACTION_FOUND -> {
@@ -421,6 +481,7 @@ object HidController {
         val used = prefs().getStringSet(KEY_USED, emptySet())!!.toMutableSet()
         used.add(d.address)
         prefs().edit().putStringSet(KEY_USED, used).putString(KEY_LAST, d.address).apply()
+        seenPrefs().edit().putLong(d.address, System.currentTimeMillis()).apply()
     }
 
     fun forgetHost(address: String) {
@@ -438,22 +499,59 @@ object HidController {
     private fun kindOf(d: BluetoothDevice): String {
         val c = runCatching { d.bluetoothClass }.getOrNull() ?: return "unknown"
         return when (c.majorDeviceClass) {
-            BluetoothClass.Device.Major.COMPUTER -> "computer"
+            BluetoothClass.Device.Major.COMPUTER -> when (c.deviceClass) {
+                BluetoothClass.Device.COMPUTER_LAPTOP -> "laptop"
+                BluetoothClass.Device.COMPUTER_HANDHELD_PC_PDA,
+                BluetoothClass.Device.COMPUTER_PALM_SIZE_PC_PDA -> "tablet"
+                else -> "computer"
+            }
             BluetoothClass.Device.Major.PHONE -> "phone"
-            BluetoothClass.Device.Major.AUDIO_VIDEO -> "tv"
+            BluetoothClass.Device.Major.AUDIO_VIDEO -> when (c.deviceClass) {
+                BluetoothClass.Device.AUDIO_VIDEO_VIDEO_DISPLAY_AND_LOUDSPEAKER,
+                BluetoothClass.Device.AUDIO_VIDEO_VIDEO_MONITOR,
+                BluetoothClass.Device.AUDIO_VIDEO_SET_TOP_BOX,
+                BluetoothClass.Device.AUDIO_VIDEO_VIDEO_CONFERENCING,
+                BluetoothClass.Device.AUDIO_VIDEO_VIDEO_GAMING_TOY,
+                BluetoothClass.Device.AUDIO_VIDEO_VCR,
+                BluetoothClass.Device.AUDIO_VIDEO_CAMCORDER -> "tv"
+                else -> "audio"
+            }
             BluetoothClass.Device.Major.PERIPHERAL -> "peripheral"
             BluetoothClass.Device.Major.WEARABLE -> "wearable"
-            else -> "unknown"
+            BluetoothClass.Device.Major.UNCATEGORIZED -> "unknown"
+            else -> "other"
         }
     }
 
-    private fun deviceMap(d: BluetoothDevice, used: Set<String>) = mapOf(
-        "address" to d.address,
-        "name" to nameOf(d),
-        "kind" to kindOf(d),
-        "used" to used.contains(d.address),
-        "bonded" to (runCatching { d.bondState }.getOrNull() == BluetoothDevice.BOND_BONDED),
-    )
+    /** Things that can act as a HID host: computers, TVs, tablets, phones. */
+    private fun isHostKind(kind: String) = kind in setOf("computer", "laptop", "tablet", "phone", "tv", "unknown")
+
+    private fun seenPrefs() = appContext.getSharedPreferences(PREFS_SEEN, Context.MODE_PRIVATE)
+
+    fun setAutoReconnect(on: Boolean) {
+        prefs().edit().putBoolean(KEY_AUTO, on).apply()
+        notifyChanged()
+    }
+
+    fun clearError() {
+        lastError = null
+        failedHost = null
+        lastPaired = null
+        notifyChanged()
+    }
+
+    private fun deviceMap(d: BluetoothDevice, used: Set<String>): Map<String, Any?> {
+        val kind = kindOf(d)
+        return mapOf(
+            "address" to d.address,
+            "name" to nameOf(d),
+            "kind" to kind,
+            "host" to isHostKind(kind),
+            "used" to used.contains(d.address),
+            "lastConnected" to seenPrefs().getLong(d.address, 0L),
+            "bonded" to (runCatching { d.bondState }.getOrNull() == BluetoothDevice.BOND_BONDED),
+        )
+    }
 
     /** Everything the UI shows, as plain types for the platform channel. */
     fun state(): Map<String, Any?> {
@@ -481,9 +579,19 @@ object HidController {
             "discovering" to discovering,
             "discoverable" to (scanMode == BluetoothAdapter.SCAN_MODE_CONNECTABLE_DISCOVERABLE),
             "pairingMode" to pairingMode,
+            "failedHost" to failedHost,
+            "lastPaired" to lastPaired,
+            "attempt" to attempt,
+            "lastHost" to lastHost(),
+            "autoReconnect" to prefs().getBoolean(KEY_AUTO, true),
+            "phoneName" to (try { a?.name } catch (e: SecurityException) { null }),
+            "gyroAvailable" to GyroMouse.available(appContext),
             "descriptorVersion" to HidDescriptor.VERSION,
             "hosts" to bonded
-                .sortedWith(compareByDescending<BluetoothDevice> { used.contains(it.address) }.thenBy { nameOf(it).lowercase() })
+                .sortedWith(
+                    compareByDescending<BluetoothDevice> { seenPrefs().getLong(it.address, 0L) }
+                        .thenBy { nameOf(it).lowercase() },
+                )
                 .map { deviceMap(it, used) },
             "found" to foundList.map { deviceMap(it, used) },
         )
