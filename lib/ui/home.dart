@@ -8,7 +8,6 @@ import 'remote_page.dart';
 import 'settings_page.dart';
 import 'snippets_page.dart';
 import 'touchpad_page.dart';
-import 'voice_sheet.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -41,11 +40,6 @@ class _HomeScreenState extends State<HomeScreen> {
             titleSpacing: 12,
             title: HostChip(state: s, onTap: () => showHostSwitcher(context)),
             actions: [
-              IconButton(
-                tooltip: 'Voice typing',
-                icon: const Icon(Icons.mic_none),
-                onPressed: () => showVoiceSheet(context),
-              ),
               IconButton(
                 tooltip: 'Snippets',
                 icon: const Icon(Icons.bookmarks_outlined),

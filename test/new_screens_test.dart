@@ -10,16 +10,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  testWidgets('voice typing and snippets open from the top bar', (tester) async {
+  testWidgets('snippets open from the top bar', (tester) async {
     await tester.pumpWidget(const BtHidApp());
     await tester.pump();
-    await tester.tap(find.byTooltip('Voice typing'));
-    await tester.pumpAndSettle();
-    expect(find.text('Voice typing'), findsWidgets);
-    expect(find.text('Check first'), findsOneWidget);
-    expect(find.text('Type right away'), findsOneWidget);
-    await tester.tapAt(const Offset(10, 10)); // close the sheet
-    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Snippets'));
     await tester.pumpAndSettle();
     expect(find.text('Send once'), findsOneWidget);

@@ -198,7 +198,7 @@ class Hid extends ChangeNotifier {
       (await _call<bool>('gyro', {'on': on, 'sensitivity': sensitivity})) ??
       false;
 
-  // ---- longer text: snippets and voice typing
+  // ---- longer text: snippets
 
   /// Types [text] one character every [intervalMs] milliseconds. Returns how many
   /// characters were skipped and how long the typing will take.

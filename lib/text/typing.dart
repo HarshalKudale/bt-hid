@@ -1,4 +1,4 @@
-/// Helpers for typing longer text (snippets and voice typing) over the
+/// Helpers for typing longer text (snippets) over the
 /// Bluetooth keyboard, which can only send what a US keyboard layout types.
 library;
 
@@ -47,14 +47,6 @@ String? untypableNote(String text) {
   final shown = bad.take(8).map((c) => c == ' ' ? 'space' : c).join(' ');
   final more = bad.length > 8 ? ' and ${bad.length - 8} more' : '';
   return 'These characters can\'t be typed over Bluetooth on a US layout and will be skipped: $shown$more';
-}
-
-/// Joins a new spoken phrase onto text already sent or written.
-String joinPhrase(String before, String phrase) {
-  final p = phrase.trim();
-  if (p.isEmpty) return before;
-  if (before.isEmpty || before.endsWith(' ') || before.endsWith('\n')) return before + p;
-  return '$before $p';
 }
 
 /// How fast longer text is typed, in milliseconds per character.

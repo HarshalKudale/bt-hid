@@ -3,7 +3,7 @@ package com.harshalkudale.bthid
 import android.os.SystemClock
 
 /**
- * Types longer text (snippets, voice typing) at a chosen pace and can be stopped
+ * Types longer text (snippets) at a chosen pace and can be stopped
  * part way through.
  *
  * It only uses [HidController.key], the same keyboard report the Keyboard tab

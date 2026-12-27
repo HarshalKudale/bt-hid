@@ -69,7 +69,7 @@ class SettingsPage extends StatelessWidget {
                 onChanged: (v) => s.update((x) => x.stickDeadZone = v),
               ),
             ),
-            const _Header('Snippets and voice typing'),
+            const _Header('Snippets'),
             ListTile(
               title: const Text('Typing speed'),
               subtitle: const Text('Slow it down if a TV or remote desktop drops letters'),

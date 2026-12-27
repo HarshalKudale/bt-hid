@@ -25,13 +25,6 @@ void main() {
       expect(untypableNote('naïve'), contains('ï'));
     });
 
-    test('joins spoken phrases with one space', () {
-      expect(joinPhrase('', 'hello'), 'hello');
-      expect(joinPhrase('hello', ' world '), 'hello world');
-      expect(joinPhrase('hello\n', 'world'), 'hello\nworld');
-      expect(joinPhrase('hello', '  '), 'hello');
-    });
-
     test('typing speeds keep the fast default', () {
       expect(TypingSpeed.byName(null), TypingSpeed.normal);
       expect(TypingSpeed.normal.intervalMs, 24);
