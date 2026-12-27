@@ -14,6 +14,7 @@ Research and plan: [docs/research-and-plan.md](docs/research-and-plan.md).
 | Foreground service that keeps the link up with the screen off | Built |
 | Devices: status card, guided pairing per OS, connect with automatic retries, one-tap switching, reconnect on start, fix-it guide when a host refuses | Built |
 | Touchpad: move with acceleration, tap / two-finger / three-finger click, two-finger scroll, tap-and-hold drag, buttons, hold-to-use gyro air mouse | Built |
+| Trackpad gestures: real multi-touch touchpad (Windows Precision Touchpad layout) that hosts turn on themselves; otherwise 3/4-finger swipes and pinch send that system's shortcuts | Built (descriptor v2: pair again) |
 | Keyboard: type-through text field, modifiers, F1-F12, arrows, navigation keys, PC and Mac shortcuts, Caps Lock light | Built |
 | Gamepad: full-screen landscape, two sticks with dead zone, D-pad, A B X Y, bumpers, triggers, Start/Select/Home, stick clicks | Built |
 | Remote: TV D-pad, OK, back, home, media, volume (hold to repeat), brightness, presenter keys, sleep, wake, power off | Built |

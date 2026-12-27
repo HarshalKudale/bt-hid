@@ -151,6 +151,11 @@ class MainActivity : FlutterActivity() {
                 result.success(null)
             }
             "releaseAll" -> { HidController.releaseAll(); result.success(null) }
+            "touch" -> {
+                val v = call.argument<List<Number>>("c") ?: emptyList()
+                HidController.touchFrame(v.map { it.toInt() }, call.argument<Boolean>("button") == true)
+                result.success(null)
+            }
             "gyro" -> {
                 if (call.argument<Boolean>("on") == true) GyroMouse.start(this, dbl("sensitivity").takeIf { it > 0 } ?: 1.0)
                 else GyroMouse.stop()

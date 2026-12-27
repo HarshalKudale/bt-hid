@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -16,6 +18,18 @@ class AppSettings extends ChangeNotifier {
   double stickDeadZone = 0.08;
   double gyroSpeed = 1.0;
 
+  /// 'auto' uses real multi-touch when the host turns it on; 'classic' always uses
+  /// the phone-side touchpad with shortcut gestures.
+  String touchpadMode = 'auto';
+
+  /// Which system each host runs (HostOs name), keyed by Bluetooth address.
+  Map<String, String> hostOs = {};
+
+  String? osFor(String? address) => address == null ? null : hostOs[address];
+
+  void setOsFor(String address, String os) =>
+      update((s) => s.hostOs = {...s.hostOs, address: os});
+
   Future<void> load() async {
     final p = _prefs = await SharedPreferences.getInstance();
     pointerSpeed = p.getDouble('pointerSpeed') ?? pointerSpeed;
@@ -25,6 +39,9 @@ class AppSettings extends ChangeNotifier {
     haptics = p.getBool('haptics') ?? haptics;
     stickDeadZone = p.getDouble('stickDeadZone') ?? stickDeadZone;
     gyroSpeed = p.getDouble('gyroSpeed') ?? gyroSpeed;
+    touchpadMode = p.getString('touchpadMode') ?? touchpadMode;
+    final os = p.getString('hostOs');
+    if (os != null) hostOs = Map<String, String>.from(jsonDecode(os) as Map);
     notifyListeners();
   }
 
@@ -39,6 +56,8 @@ class AppSettings extends ChangeNotifier {
       p.setBool('haptics', haptics);
       p.setDouble('stickDeadZone', stickDeadZone);
       p.setDouble('gyroSpeed', gyroSpeed);
+      p.setString('touchpadMode', touchpadMode);
+      p.setString('hostOs', jsonEncode(hostOs));
     }
     notifyListeners();
   }

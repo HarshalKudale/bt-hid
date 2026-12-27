@@ -13,6 +13,8 @@ class Host {
     required this.bonded,
     this.isHost = true,
     this.lastConnected,
+    this.multitouch = false,
+    this.pairedVersion = 1,
   });
 
   factory Host.fromMap(Map<Object?, Object?> m) => Host(
@@ -22,6 +24,8 @@ class Host {
     used: m['used'] == true,
     bonded: m['bonded'] == true,
     isHost: m['host'] != false,
+    multitouch: m['multitouch'] == true,
+    pairedVersion: (m['pairedVersion'] as int?) ?? 1,
     lastConnected: switch (m['lastConnected']) {
       final int ms when ms > 0 => DateTime.fromMillisecondsSinceEpoch(ms),
       _ => null,
@@ -40,6 +44,12 @@ class Host {
 
   /// When the phone last connected to it as a HID device.
   final DateTime? lastConnected;
+
+  /// The host has switched our touchpad to multi-touch mode at some point.
+  final bool multitouch;
+
+  /// Descriptor version the host read when it last paired with this app.
+  final int pairedVersion;
 
   /// The phone has connected to this host as a HID device before.
   final bool used;
@@ -88,6 +98,16 @@ class HidState {
   bool get autoReconnect => raw['autoReconnect'] != false;
   String? get phoneName => raw['phoneName'] as String?;
   bool get gyroAvailable => raw['gyroAvailable'] == true;
+
+  /// The connected host turned on multi-touch for our touchpad this session.
+  bool get multitouch => raw['multitouch'] == true;
+  int get descriptorVersion => (raw['descriptorVersion'] as int?) ?? 1;
+
+  /// The connected host paired with an older descriptor and should pair again.
+  bool get connectedNeedsRepair {
+    final h = hostByAddress(connected);
+    return h != null && h.pairedVersion < descriptorVersion;
+  }
 
   Host? hostByAddress(String? address) {
     if (address == null) return null;
@@ -185,6 +205,10 @@ class Hid extends ChangeNotifier {
   void gamepad(List<int> values) => _call('gamepad', {'v': values});
 
   void releaseAll() => _call('releaseAll');
+
+  /// One multi-touch frame: [id, tip, x, y] per contact in touchpad units.
+  void touch(List<int> flat, {bool button = false}) =>
+      _call('touch', {'c': flat, 'button': button});
 
   // ---- air mouse
   Future<bool> gyro(bool on, {double sensitivity = 1.0}) async =>

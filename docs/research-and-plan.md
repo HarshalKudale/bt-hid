@@ -294,3 +294,34 @@ The session that writes code can't run a phone, so these need your phone and hos
 - macOS: keyboard and mouse pairing and reconnect (references disagree).
 - BLE HOGP from an Android phone on macOS, iPad, Android TV, Linux.
 - Composite descriptor with a gamepad: does any host hide the keyboard/mouse because of it?
+
+---
+
+## 12. Trackpad gestures (added after v0.1.0)
+
+The app's descriptor (version 2) adds a multi-touch touchpad collection in the
+Windows Precision Touchpad layout: five contacts (confidence, tip, contact ID, X, Y),
+scan time, contact count and a button, plus the feature reports hosts read before
+using it: contact count maximum and pad type, Microsoft's default 256-byte
+certification blob, input mode and selective reporting. The same layout is what
+Linux `hid-multitouch` (Win8 group, detected from the blob's usage), Android and
+ChromeOS expect.
+
+A host that wants multi-touch writes input mode 3. The app watches for that write:
+when it happens, the touchpad streams raw finger positions and the host's own
+driver does pointer, tapping, scrolling, pinch and 3/4-finger gestures. When it
+doesn't (macOS, iPad, older hosts), the phone-side touchpad stays in charge and
+turns 3/4-finger swipes and pinch into that system's keyboard shortcuts.
+
+| Host | Real touchpad over Bluetooth | Fallback shortcuts |
+|---|---|---|
+| Windows 10/11 | Likely. Microsoft documents USB, I2C and SPI; Bluetooth precision touchpads exist (for example Brydge keyboards), but this is unverified with a phone. | Task view, show desktop, switch app, switch desktop, zoom |
+| Linux | Expected (`hid-multitouch` binds any bus). GNOME and KDE gestures then work through libinput. | GNOME overview and workspaces, zoom |
+| Android / Android TV | Expected on Android 14+ (touchpad gestures); older versions treat it as a pointer. | Home, back, recents, notifications |
+| ChromeOS | Expected. | Switch app |
+| macOS | No: macOS gestures only come from Apple trackpads. | Mission Control, app windows, spaces, zoom |
+| iPad | No: same as macOS. | Home, search, app switcher, zoom |
+
+Hosts cache the descriptor at pairing time, so a host paired with an older build
+must forget the phone and pair again. The app tracks which descriptor version each
+host paired with and says so on the touchpad.

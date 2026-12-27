@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../hid/hid.dart';
+import '../settings.dart';
 import 'troubleshoot.dart';
 
 /// Guided pairing: pick the kind of device, make the phone visible, pair from the
@@ -74,6 +75,7 @@ class _PairingWizardState extends State<PairingWizard> {
         }
       case _Step.connecting:
         if (s.connected != null && s.connected == _newHost) {
+          if (_os != null) AppSettings.instance.setOsFor(_newHost!, _os!.name);
           setState(() => _step = _Step.done);
         } else if (s.failedHost != null && s.failedHost == _newHost) {
           setState(() => _step = _Step.failed);

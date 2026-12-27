@@ -40,6 +40,7 @@ object HidController {
     private const val KEY_LAST = "last_host"
     private const val KEY_AUTO = "auto_reconnect"
     private const val PREFS_SEEN = "bthid_last_connected"
+    private const val PREFS_HOSTINFO = "bthid_host_info"
     private const val MAX_CONNECT_ATTEMPTS = 4
 
     private lateinit var appContext: Context
@@ -62,6 +63,9 @@ object HidController {
     @Volatile private var pending: BluetoothDevice? = null
     @Volatile private var lastError: String? = null
     @Volatile private var leds = 0
+    /** Input mode the host set on the touchpad collection (3 = multi-touch). */
+    @Volatile private var inputMode = 0
+    @Volatile private var reportingFlags = 0x03
     @Volatile var wantRegistered = false
         private set
     @Volatile private var pairingMode = false
@@ -261,6 +265,7 @@ object HidController {
             Log.i(TAG, "onConnectionStateChanged ${device.address} state=$state")
             when (state) {
                 BluetoothProfile.STATE_CONNECTED -> {
+                    if (connected?.address != device.address) inputMode = 0
                     connected = device
                     connecting = null
                     target = null
@@ -275,6 +280,7 @@ object HidController {
                 BluetoothProfile.STATE_DISCONNECTED -> {
                     if (connected?.address == device.address) {
                         connected = null
+                        inputMode = 0
                         resetReportState()
                     }
                     if (connecting?.address == device.address) {
@@ -293,19 +299,42 @@ object HidController {
         }
 
         override fun onGetReport(device: BluetoothDevice, type: Byte, id: Byte, bufferSize: Int) {
-            val size = HidDescriptor.reportSizes[id.toInt()]
             val p = hid ?: return
-            if (type == BluetoothHidDevice.REPORT_TYPE_INPUT && size != null) {
-                p.replyReport(device, type, id, ByteArray(size))
-            } else {
-                p.reportError(device, BluetoothHidDevice.ERROR_RSP_INVALID_RPT_ID)
+            Log.i(TAG, "onGetReport type=$type id=$id size=$bufferSize")
+            val reply: ByteArray? = when (type) {
+                BluetoothHidDevice.REPORT_TYPE_INPUT -> HidDescriptor.reportSizes[id.toInt()]?.let { ByteArray(it) }
+                BluetoothHidDevice.REPORT_TYPE_FEATURE -> when (id.toInt()) {
+                    HidDescriptor.ID_TP_CAPS -> HidDescriptor.touchpadCaps
+                    HidDescriptor.ID_TP_CERT -> HidDescriptor.certificationBlob
+                    HidDescriptor.ID_TP_INPUT_MODE -> byteArrayOf(inputMode.toByte())
+                    HidDescriptor.ID_TP_REPORTING -> byteArrayOf(reportingFlags.toByte())
+                    else -> null
+                }
+                else -> null
             }
+            if (reply != null) p.replyReport(device, type, id, reply)
+            else p.reportError(device, BluetoothHidDevice.ERROR_RSP_INVALID_RPT_ID)
         }
 
         override fun onSetReport(device: BluetoothDevice, type: Byte, id: Byte, data: ByteArray) {
+            Log.i(TAG, "onSetReport type=$type id=$id len=${data.size}")
             if (type == BluetoothHidDevice.REPORT_TYPE_OUTPUT && id.toInt() == HidDescriptor.ID_KEYBOARD && data.isNotEmpty()) {
                 leds = data.last().toInt() and 0xFF
                 notifyChanged()
+            }
+            if (type == BluetoothHidDevice.REPORT_TYPE_FEATURE && data.isNotEmpty()) {
+                // Data may or may not start with the report ID; the value is the last byte.
+                when (id.toInt()) {
+                    HidDescriptor.ID_TP_INPUT_MODE -> {
+                        inputMode = data.last().toInt() and 0xFF
+                        Log.i(TAG, "host set touchpad input mode $inputMode")
+                        if (inputMode == HidDescriptor.INPUT_MODE_TOUCHPAD) {
+                            hostInfo().edit().putBoolean("mt_${device.address}", true).apply()
+                        }
+                        notifyChanged()
+                    }
+                    HidDescriptor.ID_TP_REPORTING -> reportingFlags = data.last().toInt() and 0xFF
+                }
             }
             hid?.reportError(device, BluetoothHidDevice.ERROR_RSP_SUCCESS)
         }
@@ -447,6 +476,10 @@ object HidController {
                 BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
                     val d = deviceExtra(intent) ?: return
                     val bond = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, -1)
+                    if (bond == BluetoothDevice.BOND_BONDED) {
+                        // The host reads our descriptor while pairing; remember which version it got.
+                        hostInfo().edit().putInt("ver_${d.address}", HidDescriptor.VERSION).apply()
+                    }
                     if (bond == BluetoothDevice.BOND_BONDED && pairingMode) {
                         // Hosts treat the phone as a phone, so the phone opens the HID link.
                         // Wait for the host to finish reading our services first.
@@ -526,6 +559,8 @@ object HidController {
     /** Things that can act as a HID host: computers, TVs, tablets, phones. */
     private fun isHostKind(kind: String) = kind in setOf("computer", "laptop", "tablet", "phone", "tv", "unknown")
 
+    private fun hostInfo() = appContext.getSharedPreferences(PREFS_HOSTINFO, Context.MODE_PRIVATE)
+
     private fun seenPrefs() = appContext.getSharedPreferences(PREFS_SEEN, Context.MODE_PRIVATE)
 
     fun setAutoReconnect(on: Boolean) {
@@ -549,6 +584,8 @@ object HidController {
             "host" to isHostKind(kind),
             "used" to used.contains(d.address),
             "lastConnected" to seenPrefs().getLong(d.address, 0L),
+            "multitouch" to hostInfo().getBoolean("mt_${d.address}", false),
+            "pairedVersion" to hostInfo().getInt("ver_${d.address}", 1),
             "bonded" to (runCatching { d.bondState }.getOrNull() == BluetoothDevice.BOND_BONDED),
         )
     }
@@ -580,6 +617,7 @@ object HidController {
             "discoverable" to (scanMode == BluetoothAdapter.SCAN_MODE_CONNECTABLE_DISCOVERABLE),
             "pairingMode" to pairingMode,
             "failedHost" to failedHost,
+            "multitouch" to (connected != null && inputMode == HidDescriptor.INPUT_MODE_TOUCHPAD),
             "lastPaired" to lastPaired,
             "attempt" to attempt,
             "lastHost" to lastHost(),
@@ -729,6 +767,24 @@ object HidController {
         send(HidDescriptor.ID_MOUSE, r)
         // Anything left over (beyond one report's range) goes out next tick.
         if (accX.toInt() != 0 || accY.toInt() != 0 || accWheel.toInt() != 0 || accPan.toInt() != 0) scheduleMouseFlush()
+    }
+
+    // Multi-touch touchpad
+
+    /**
+     * Sends one touchpad frame. [flat] is id, tip (0/1), x, y for each contact in
+     * logical units (0..TP_LOGICAL_MAX), as produced by the Flutter touch surface.
+     */
+    fun touchFrame(flat: List<Int>, button: Boolean) = handler.post {
+        val contacts = ArrayList<TouchFrame.Contact>(flat.size / 4)
+        var i = 0
+        while (i + 3 < flat.size) {
+            contacts.add(TouchFrame.Contact(flat[i], flat[i + 1] != 0, flat[i + 2], flat[i + 3]))
+            i += 4
+        }
+        // Scan time in 100 microsecond units, wrapping at 16 bits.
+        val scan = ((SystemClock.elapsedRealtimeNanos() / 100_000L) and 0xFFFF).toInt()
+        send(HidDescriptor.ID_TOUCHPAD, TouchFrame.build(contacts, scan, button))
     }
 
     // Consumer control (media keys)

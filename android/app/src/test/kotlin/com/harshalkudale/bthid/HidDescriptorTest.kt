@@ -6,8 +6,8 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class HidDescriptorTest {
-    /** Walks the descriptor items and sums input bits per report ID. */
-    private fun inputBytesPerReport(desc: ByteArray): Map<Int, Int> {
+    /** Walks the descriptor items and sums bits per report ID for one main item tag. */
+    private fun bytesPerReport(desc: ByteArray, mainTag: Int): Map<Int, Int> {
         var i = 0
         var size = 0
         var count = 0
@@ -26,7 +26,7 @@ class HidDescriptorTest {
                 0x84 -> id = v
                 0xA0 -> depth++
                 0xC0 -> depth--
-                0x80 -> bits[id] = (bits[id] ?: 0) + size * count
+                mainTag -> bits[id] = (bits[id] ?: 0) + size * count
             }
         }
         assertEquals("collections balanced", 0, depth)
@@ -35,7 +35,32 @@ class HidDescriptorTest {
 
     @Test
     fun reportSizesMatchDescriptor() {
-        assertEquals(HidDescriptor.reportSizes, inputBytesPerReport(HidDescriptor.bytes))
+        assertEquals(HidDescriptor.reportSizes, bytesPerReport(HidDescriptor.bytes, 0x80))
+    }
+
+    @Test
+    fun featureSizesMatchDescriptor() {
+        assertEquals(HidDescriptor.featureSizes, bytesPerReport(HidDescriptor.bytes, 0xB0))
+        assertEquals(256, HidDescriptor.certificationBlob.size)
+        assertEquals(0xFC.toByte(), HidDescriptor.certificationBlob[0])
+    }
+
+    @Test
+    fun touchFrameLayout() {
+        val r = TouchFrame.build(
+            listOf(TouchFrame.Contact(id = 2, tip = true, x = 1500, y = 300)),
+            scanTime = 0x1234,
+            button = true,
+        )
+        assertEquals(34, r.size)
+        assertEquals(0x03, r[0].toInt()) // confidence + tip
+        assertEquals(2, r[1].toInt())
+        assertEquals(1500, (r[2].toInt() and 0xFF) or ((r[3].toInt() and 0xFF) shl 8))
+        assertEquals(300, (r[4].toInt() and 0xFF) or ((r[5].toInt() and 0xFF) shl 8))
+        assertEquals(0x34, r[30].toInt() and 0xFF)
+        assertEquals(0x12, r[31].toInt() and 0xFF)
+        assertEquals(1, r[32].toInt()) // contact count
+        assertEquals(1, r[33].toInt()) // button
     }
 
     @Test
