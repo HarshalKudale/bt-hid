@@ -1,0 +1,108 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.4
+          cache: true
+
+      - name: Dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Dart tests
+        run: flutter test
+
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.BTHID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.BTHID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.BTHID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.BTHID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            {
+              echo "BTHID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks"
+              echo "BTHID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "BTHID_KEY_ALIAS=$KEY_ALIAS"
+              echo "BTHID_KEY_PASSWORD=$KEY_PASSWORD"
+            } >> "$GITHUB_ENV"
+            echo "Signing with the release key from repository secrets."
+          else
+            # Test-only key kept in the repo so every CI build installs over the last one.
+            {
+              echo "BTHID_KEYSTORE_PATH=$GITHUB_WORKSPACE/android/ci/test-signing.jks"
+              echo "BTHID_KEYSTORE_PASSWORD=bthid-test"
+              echo "BTHID_KEY_ALIAS=bthid-test"
+              echo "BTHID_KEY_PASSWORD=bthid-test"
+            } >> "$GITHUB_ENV"
+            echo "Signing with the test key in android/ci (not for store releases)."
+          fi
+
+      - name: Build APK
+        run: flutter build apk --release --build-number ${{ github.run_number }}
+
+      - name: Kotlin unit tests
+        working-directory: android
+        run: ./gradlew :app:test --no-daemon
+
+      - name: Name the APK
+        id: apk
+        run: |
+          version=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
+          name="bt-hid-${version}-build${{ github.run_number }}.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$name"
+          echo "path=$name" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bt-hid-apk
+          path: ${{ steps.apk.outputs.path }}
+          if-no-files-found: error
+
+      - name: Publish nightly pre-release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete nightly --yes --cleanup-tag || true
+          gh release create nightly "${{ steps.apk.outputs.path }}" \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "Nightly build ${{ github.run_number }} (${GITHUB_SHA::7})" \
+            --notes "Latest build from main. Install the APK on an Android 9+ phone. Builds are signed with the same test key, so each one installs over the last."
+
+      - name: Publish tagged release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "${{ steps.apk.outputs.path }}" --generate-notes --title "$GITHUB_REF_NAME"
