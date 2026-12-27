@@ -12,8 +12,8 @@ Research and plan: [docs/research-and-plan.md](docs/research-and-plan.md).
 |---|---|
 | HID registration, one composite descriptor (keyboard, mouse, media, system, gamepad) | Built |
 | Foreground service that keeps the link up with the screen off | Built |
-| Devices: pair (phone visible, or search from the phone), connect, one-tap switching, hide | Built |
-| Touchpad: move with acceleration, tap / two-finger / three-finger click, two-finger scroll, tap-and-hold drag, buttons | Built |
+| Devices: status card, guided pairing per OS, connect with automatic retries, one-tap switching, reconnect on start, fix-it guide when a host refuses | Built |
+| Touchpad: move with acceleration, tap / two-finger / three-finger click, two-finger scroll, tap-and-hold drag, buttons, hold-to-use gyro air mouse | Built |
 | Keyboard: type-through text field, modifiers, F1-F12, arrows, navigation keys, PC and Mac shortcuts, Caps Lock light | Built |
 | Gamepad: full-screen landscape, two sticks with dead zone, D-pad, A B X Y, bumpers, triggers, Start/Select/Home, stick clicks | Built |
 | Remote: TV D-pad, OK, back, home, media, volume (hold to repeat), brightness, presenter keys, sleep, wake, power off | Built |
@@ -40,9 +40,10 @@ profile (the app tells you on first launch if it doesn't).
 ## Testing
 
 1. Install, open, allow "Nearby devices" and notifications.
-2. Devices tab: "Make phone visible", then pair from the computer or TV (see "How to pair" in the app).
-3. If the app doesn't connect on its own after pairing, tap the device. The phone starts the connection because hosts see it as a phone.
-4. Try each tab. Pair a second host and tap it to switch.
+2. Devices tab → Add device, pick the system, and pair from the computer or TV while the app shows the phone as visible.
+3. The app connects by itself once pairing finishes, retrying a few times because some hosts (Linux) need a moment after pairing.
+4. A device paired with the phone before the app was set up may refuse it as a keyboard. Remove the pairing on both sides and pair again from Add device; the in-app "How to fix" guide has the steps per OS.
+5. Try each tab. Pair a second host and tap it to switch.
 
 Things to report: phone model and Android version, host and OS version, what worked, and for
 anything that didn't, what you saw.
@@ -65,6 +66,7 @@ Flutter 3.50 stable, JDK 17+, Android SDK. Bluetooth code lives in
 | `android/.../HidDescriptor.kt` | The composite HID report descriptor and report sizes |
 | `android/.../HidController.kt` | Registration, connect/switch, report sending, pointer coalescing |
 | `android/.../HidService.kt` | Foreground service and notification |
+| `android/.../GyroMouse.kt` | Gyroscope air mouse |
 | `android/.../MainActivity.kt` | Platform channels to Flutter |
 | `lib/hid/` | Dart side of the channel and HID usage codes |
 | `lib/ui/` | Screens |

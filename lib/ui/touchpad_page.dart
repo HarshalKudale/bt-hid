@@ -18,20 +18,34 @@ class TouchpadPage extends StatelessWidget {
     return NotConnectedGate(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-        child: Column(children: [
-          const Expanded(child: TouchSurface()),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 64,
-            child: Row(children: const [
-              Expanded(flex: 3, child: _ClickButton(mask: 1, label: 'Left')),
-              SizedBox(width: 8),
-              Expanded(flex: 2, child: _ClickButton(mask: 4, label: 'Middle')),
-              SizedBox(width: 8),
-              Expanded(flex: 3, child: _ClickButton(mask: 2, label: 'Right')),
-            ]),
-          ),
-        ]),
+        child: Column(
+          children: [
+            const Expanded(child: TouchSurface()),
+            const SizedBox(height: 10),
+            const AirMouseButton(),
+            SizedBox(
+              height: 64,
+              child: Row(
+                children: const [
+                  Expanded(
+                    flex: 3,
+                    child: _ClickButton(mask: 1, label: 'Left'),
+                  ),
+                  SizedBox(width: 8),
+                  Expanded(
+                    flex: 2,
+                    child: _ClickButton(mask: 4, label: 'Middle'),
+                  ),
+                  SizedBox(width: 8),
+                  Expanded(
+                    flex: 3,
+                    child: _ClickButton(mask: 2, label: 'Right'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -106,13 +120,19 @@ class _TouchSurfaceState extends State<TouchSurface> {
 
     if (_pointers.length == 1) {
       _lastMove = now;
-      final curve = PointerCurve(speed: _s.pointerSpeed, acceleration: _s.acceleration);
+      final curve = PointerCurve(
+        speed: _s.pointerSpeed,
+        acceleration: _s.acceleration,
+      );
       final (dx, dy) = curve.apply(delta.dx, delta.dy, dt);
       _hid.mouseMove(dx, dy);
     } else if (_pointers.length == 2) {
       // Each finger reports its own move; halve so two fingers count once.
       final sign = _s.naturalScroll ? 1.0 : -1.0;
-      _hid.scroll(sign * delta.dy / _scrollStep / 2, -sign * delta.dx / _scrollStep / 2);
+      _hid.scroll(
+        sign * delta.dy / _scrollStep / 2,
+        -sign * delta.dx / _scrollStep / 2,
+      );
     }
   }
 
@@ -157,23 +177,33 @@ class _TouchSurfaceState extends State<TouchSurface> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
         decoration: BoxDecoration(
-          color: _active ? scheme.surfaceContainerHighest : scheme.surfaceContainerHigh,
+          color: _active
+              ? scheme.surfaceContainerHighest
+              : scheme.surfaceContainerHigh,
           borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: _active ? scheme.primary.withValues(alpha: 0.6) : scheme.outlineVariant),
+          border: Border.all(
+            color: _active
+                ? scheme.primary.withValues(alpha: 0.6)
+                : scheme.outlineVariant,
+          ),
         ),
         child: Center(
           child: AnimatedOpacity(
             duration: const Duration(milliseconds: 200),
             opacity: _active ? 0 : 1,
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.touch_app_outlined, size: 40, color: scheme.outline),
-              const SizedBox(height: 8),
-              Text(
-                'Move with one finger · tap to click\nTwo fingers to scroll or right-click\nTap, then hold to drag',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.outline),
-              ),
-            ]),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.touch_app_outlined, size: 40, color: scheme.outline),
+                const SizedBox(height: 8),
+                Text(
+                  'Move with one finger · tap to click\nTwo fingers to scroll or right-click\nTap, then hold to drag',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: scheme.outline),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -216,9 +246,94 @@ class _ClickButtonState extends State<_ClickButton> {
           color: _down ? scheme.primary : scheme.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(20),
         ),
-        child: Text(widget.label,
-            style: TextStyle(color: _down ? scheme.onPrimary : scheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
+        child: Text(
+          widget.label,
+          style: TextStyle(
+            color: _down ? scheme.onPrimary : scheme.onSurfaceVariant,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
       ),
+    );
+  }
+}
+
+/// Hold to move the cursor by turning the phone (gyroscope air mouse).
+class AirMouseButton extends StatefulWidget {
+  const AirMouseButton({super.key});
+
+  @override
+  State<AirMouseButton> createState() => _AirMouseButtonState();
+}
+
+class _AirMouseButtonState extends State<AirMouseButton> {
+  bool _on = false;
+  int _fingers = 0;
+
+  void _set(int delta) {
+    _fingers = (_fingers + delta).clamp(0, 5);
+    final on = _fingers > 0;
+    if (on == _on) return;
+    setState(() => _on = on);
+    final s = AppSettings.instance;
+    if (on && s.haptics) HapticFeedback.mediumImpact();
+    Hid.instance.gyro(on, sensitivity: s.gyroSpeed * s.pointerSpeed);
+  }
+
+  @override
+  void dispose() {
+    if (_on) Hid.instance.gyro(false);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ListenableBuilder(
+      listenable: Hid.instance,
+      builder: (context, _) {
+        if (!Hid.instance.state.gyroAvailable) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Listener(
+            onPointerDown: (_) => _set(1),
+            onPointerUp: (_) => _set(-1),
+            onPointerCancel: (_) => _set(-1),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 120),
+              height: 52,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(26),
+                gradient: _on
+                    ? LinearGradient(colors: [scheme.primary, scheme.tertiary])
+                    : null,
+                color: _on ? null : scheme.secondaryContainer,
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.screen_rotation_alt,
+                    color: _on ? scheme.onPrimary : scheme.onSecondaryContainer,
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    _on
+                        ? 'Turn the phone to move the pointer'
+                        : 'Hold for air mouse',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: _on
+                          ? scheme.onPrimary
+                          : scheme.onSecondaryContainer,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

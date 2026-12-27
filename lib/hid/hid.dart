@@ -11,21 +11,35 @@ class Host {
     required this.kind,
     required this.used,
     required this.bonded,
+    this.isHost = true,
+    this.lastConnected,
   });
 
   factory Host.fromMap(Map<Object?, Object?> m) => Host(
-        address: m['address'] as String,
-        name: (m['name'] as String?) ?? (m['address'] as String),
-        kind: (m['kind'] as String?) ?? 'unknown',
-        used: m['used'] == true,
-        bonded: m['bonded'] == true,
-      );
+    address: m['address'] as String,
+    name: (m['name'] as String?) ?? (m['address'] as String),
+    kind: (m['kind'] as String?) ?? 'unknown',
+    used: m['used'] == true,
+    bonded: m['bonded'] == true,
+    isHost: m['host'] != false,
+    lastConnected: switch (m['lastConnected']) {
+      final int ms when ms > 0 => DateTime.fromMillisecondsSinceEpoch(ms),
+      _ => null,
+    },
+  );
 
   final String address;
   final String name;
 
-  /// computer, tv, phone, peripheral, wearable or unknown (from the Bluetooth class).
+  /// computer, laptop, tablet, tv, phone, audio, peripheral, wearable, unknown or other
+  /// (from the Bluetooth class of device).
   final String kind;
+
+  /// Looks like something that can take keyboard and mouse input.
+  final bool isHost;
+
+  /// When the phone last connected to it as a HID device.
+  final DateTime? lastConnected;
 
   /// The phone has connected to this host as a HID device before.
   final bool used;
@@ -67,6 +81,22 @@ class HidState {
       .map((e) => Host.fromMap(e as Map<Object?, Object?>))
       .toList();
 
+  String? get failedHost => raw['failedHost'] as String?;
+  String? get lastPaired => raw['lastPaired'] as String?;
+  int get attempt => (raw['attempt'] as int?) ?? 0;
+  String? get lastHost => raw['lastHost'] as String?;
+  bool get autoReconnect => raw['autoReconnect'] != false;
+  String? get phoneName => raw['phoneName'] as String?;
+  bool get gyroAvailable => raw['gyroAvailable'] == true;
+
+  Host? hostByAddress(String? address) {
+    if (address == null) return null;
+    for (final h in hosts) {
+      if (h.address == address) return h;
+    }
+    return null;
+  }
+
   bool get isConnected => connected != null;
   bool get busy => connecting != null || pending != null;
 
@@ -107,7 +137,8 @@ class Hid extends ChangeNotifier {
   // ---- setup
   Future<bool> requestPermissions() async =>
       (await _call<bool>('requestPermissions')) ?? false;
-  Future<bool> startService() async => (await _call<bool>('startService')) ?? false;
+  Future<bool> startService() async =>
+      (await _call<bool>('startService')) ?? false;
   Future<void> stopService() => _call('stopService');
   Future<void> enableBluetooth() => _call('enableBluetooth');
   Future<void> openBluetoothSettings() => _call('openBluetoothSettings');
@@ -116,7 +147,8 @@ class Hid extends ChangeNotifier {
   Future<void> startDiscovery() => _call('startDiscovery');
   Future<void> stopDiscovery() => _call('stopDiscovery');
   Future<void> pair(String address) => _call('pair', {'address': address});
-  Future<void> connect(String address) => _call('connect', {'address': address});
+  Future<void> connect(String address) =>
+      _call('connect', {'address': address});
   Future<void> disconnect() => _call('disconnect');
   Future<void> forget(String address) => _call('forget', {'address': address});
 
@@ -128,20 +160,24 @@ class Hid extends ChangeNotifier {
   }
 
   // ---- keyboard
-  void key(int usage, bool down) => _call('key', {'usage': usage, 'down': down});
+  void key(int usage, bool down) =>
+      _call('key', {'usage': usage, 'down': down});
   void tap(int usage, [int modifiers = 0]) =>
       _call('tap', {'usage': usage, 'modifiers': modifiers});
 
   /// Returns how many characters could not be typed on a US layout.
-  Future<int> type(String text) async => (await _call<int>('type', {'text': text})) ?? 0;
+  Future<int> type(String text) async =>
+      (await _call<int>('type', {'text': text})) ?? 0;
 
   // ---- mouse
-  void mouseMove(double dx, double dy) => _call('mouseMove', {'dx': dx, 'dy': dy});
+  void mouseMove(double dx, double dy) =>
+      _call('mouseMove', {'dx': dx, 'dy': dy});
   void mouseButtons(int mask) => _call('mouseButtons', {'mask': mask});
   void scroll(double v, double h) => _call('scroll', {'v': v, 'h': h});
 
   // ---- consumer and system
-  void consumer(int usage, bool down) => _call('consumer', {'usage': usage, 'down': down});
+  void consumer(int usage, bool down) =>
+      _call('consumer', {'usage': usage, 'down': down});
   void consumerTap(int usage) => _call('consumerTap', {'usage': usage});
   void system(int bit) => _call('system', {'bit': bit});
 
@@ -149,6 +185,15 @@ class Hid extends ChangeNotifier {
   void gamepad(List<int> values) => _call('gamepad', {'v': values});
 
   void releaseAll() => _call('releaseAll');
+
+  // ---- air mouse
+  Future<bool> gyro(bool on, {double sensitivity = 1.0}) async =>
+      (await _call<bool>('gyro', {'on': on, 'sensitivity': sensitivity})) ??
+      false;
+
+  Future<void> setAutoReconnect(bool on) =>
+      _call('setAutoReconnect', {'on': on});
+  Future<void> clearError() => _call('clearError');
 
   Future<void> refresh() async {
     final s = await _call<Map<Object?, Object?>>('state');

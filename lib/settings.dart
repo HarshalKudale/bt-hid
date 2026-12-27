@@ -14,6 +14,7 @@ class AppSettings extends ChangeNotifier {
   bool tapToClick = true;
   bool haptics = true;
   double stickDeadZone = 0.08;
+  double gyroSpeed = 1.0;
 
   Future<void> load() async {
     final p = _prefs = await SharedPreferences.getInstance();
@@ -23,6 +24,7 @@ class AppSettings extends ChangeNotifier {
     tapToClick = p.getBool('tapToClick') ?? tapToClick;
     haptics = p.getBool('haptics') ?? haptics;
     stickDeadZone = p.getDouble('stickDeadZone') ?? stickDeadZone;
+    gyroSpeed = p.getDouble('gyroSpeed') ?? gyroSpeed;
     notifyListeners();
   }
 
@@ -36,6 +38,7 @@ class AppSettings extends ChangeNotifier {
       p.setBool('tapToClick', tapToClick);
       p.setBool('haptics', haptics);
       p.setDouble('stickDeadZone', stickDeadZone);
+      p.setDouble('gyroSpeed', gyroSpeed);
     }
     notifyListeners();
   }
