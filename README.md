@@ -1,5 +1,12 @@
 # bt-hid
 
+[![CI](https://github.com/HarshalKudale/bt-hid/actions/workflows/android.yml/badge.svg)](https://github.com/HarshalKudale/bt-hid/actions/workflows/android.yml)
+[![Release](https://img.shields.io/github/v/release/HarshalKudale/bt-hid?display_name=tag&include_prereleases)](https://github.com/HarshalKudale/bt-hid/releases)
+[![Downloads](https://img.shields.io/github/downloads/HarshalKudale/bt-hid/total)](https://github.com/HarshalKudale/bt-hid/releases)
+[![Stars](https://img.shields.io/github/stars/HarshalKudale/bt-hid?style=flat)](https://github.com/HarshalKudale/bt-hid/stargazers)
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-buy_me_a_coffee-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/codewrath)
+[![GitHub Sponsors](https://img.shields.io/badge/GitHub_Sponsors-sponsor-EA4AAA?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/HarshalKudale)
+
 Android app that turns a phone into Bluetooth HID devices (keyboard, touchpad/mouse, gamepad,
 media remote and more) for Windows, macOS, Linux, Android / Android TV and iPad. No software on
 the host, no root.
@@ -80,10 +87,3 @@ Flutter 3.50 stable, JDK 17+, Android SDK. Bluetooth code lives in
 | `lib/ui/` | Screens |
 | `lib/logic/` | Pointer curve and gamepad state (unit tested) |
 | `lib/text/` | Snippet store and typing helpers (unit tested) |
-
-## Support
-
-If bt-hid helps you, you can buy me a coffee on Ko-fi or sponsor the work on GitHub.
-
-[![Ko-fi](https://img.shields.io/badge/Ko--fi-buy_me_a_coffee-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/codewrath)
-[![GitHub Sponsors](https://img.shields.io/badge/GitHub_Sponsors-sponsor-EA4AAA?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/HarshalKudale)
