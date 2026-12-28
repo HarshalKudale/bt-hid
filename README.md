@@ -80,3 +80,10 @@ Flutter 3.50 stable, JDK 17+, Android SDK. Bluetooth code lives in
 | `lib/ui/` | Screens |
 | `lib/logic/` | Pointer curve and gamepad state (unit tested) |
 | `lib/text/` | Snippet store and typing helpers (unit tested) |
+
+## Support
+
+If bt-hid helps you, you can buy me a coffee on Ko-fi or sponsor the work on GitHub.
+
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-buy_me_a_coffee-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/codewrath)
+[![GitHub Sponsors](https://img.shields.io/badge/GitHub_Sponsors-sponsor-EA4AAA?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/HarshalKudale)
