@@ -451,7 +451,7 @@ class _FailureCard extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(left: 34, right: 8),
               child: Text(
-                'Check that its Bluetooth is on. If it keeps refusing, it was probably paired before the app was set up; pairing again fixes it.',
+                'Check that its Bluetooth is on. If it keeps refusing, it has no keyboard details for this phone, because it paired or last connected while this app wasn\'t running. Tap How to fix.',
                 style: t.bodySmall?.copyWith(color: scheme.onErrorContainer),
               ),
             ),

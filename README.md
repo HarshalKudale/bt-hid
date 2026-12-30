@@ -32,7 +32,12 @@ Snippets and keep awake only use the keyboard and mouse reports
 that already exist. The report descriptor is pinned by a unit test
 (`UnchangedProfileTest`), so a change to it fails CI.
 
-Nothing has been tried on a real phone yet. See "Testing" below.
+Tried on one phone so far (Xiaomi 14, Android 16). It connects to a Linux (BlueZ 5.88) host and reconnects after
+a dropped link, a Bluetooth restart and an app restart. Other hosts are untested. See "Testing" below.
+
+BlueZ drops the phone at once, with `Could not parse HID SDP record` in its log, if it last read the
+phone's services while the app was not running. To fix it without pairing again, keep the app open,
+disconnect and connect the phone from the computer. The app then reopens the link by itself.
 
 ## Getting the APK
 
