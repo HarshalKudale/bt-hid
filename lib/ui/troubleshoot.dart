@@ -34,8 +34,9 @@ enum HostOs {
   /// Extra fixes for when pairing works but the connection is refused.
   List<String> get fixes => switch (this) {
     linux => const [
-      'In a terminal run bluetoothctl, then devices to find this phone\'s address.',
-      'Run trust followed by that address, then connect followed by that address.',
+      'Quick fix without pairing again: keep this app open, disconnect the phone in the computer\'s Bluetooth menu, then connect to it from there. The computer re-reads what the phone can do. This app then reconnects by itself; if keys still do nothing, tap Disconnect and Reconnect here.',
+      'It comes back if the computer connects to the phone while this app is stopped, because it then forgets the keyboard details. Repeat the quick fix.',
+      'With bluetoothctl that is: disconnect, trust and connect, each followed by the phone\'s address (devices lists it).',
       'If bluetoothd was started with "-P input" (some guides suggest it), remove that: it turns off Bluetooth keyboards.',
     ],
     windows => const [

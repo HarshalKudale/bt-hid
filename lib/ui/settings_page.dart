@@ -142,9 +142,9 @@ class SettingsPage extends StatelessWidget {
             ],
             const _Header('Connection'),
             SwitchListTile(
-              title: const Text('Reconnect on start'),
+              title: const Text('Reconnect automatically'),
               subtitle: const Text(
-                'Connect to the last device when the app starts',
+                'Connect to the last device when the app starts or the link drops',
               ),
               value: hid.state.autoReconnect,
               onChanged: hid.setAutoReconnect,
