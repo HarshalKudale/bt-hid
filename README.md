@@ -11,6 +11,18 @@ Android app that turns a phone into Bluetooth HID devices (keyboard, touchpad/mo
 media remote and more) for Windows, macOS, Linux, Android / Android TV and iPad. No software on
 the host, no root.
 
+![BT HID: your phone is the keyboard, mouse and gamepad](docs/images/banner.png)
+
+## Screenshots
+
+<p>
+  <img src="docs/images/devices.png" width="19%" alt="Devices screen with a connected computer">
+  <img src="docs/images/touchpad.png" width="19%" alt="Touchpad with air mouse and mouse buttons">
+  <img src="docs/images/keyboard.png" width="19%" alt="Keyboard with modifiers, arrows and function keys">
+  <img src="docs/images/remote.png" width="19%" alt="TV remote with D-pad and media controls">
+  <img src="docs/images/gamepad.png" width="19%" alt="Landscape gamepad with two sticks, D-pad and buttons">
+</p>
+
 Research and plan: [docs/research-and-plan.md](docs/research-and-plan.md).
 
 ## Status: phase 1 (Classic Bluetooth)
